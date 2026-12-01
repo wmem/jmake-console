@@ -235,6 +235,20 @@ def monitor(config):
         result, dead = None, False
         stopping_since = None
         allowed = False
+        def consume_status(data):
+            nonlocal status_buffer, configured, result
+            status_buffer += data
+            while b"\n" in status_buffer:
+                line, status_buffer = status_buffer.split(b"\n", 1)
+                message = json.loads(line)
+                if message["event"] == "ready":
+                    configured = True
+                if message["event"] == "result":
+                    result = message
+                try:
+                    send(control, message)
+                except OSError:
+                    stop_requested[0] = True
         while not dead:
             if os.getppid() != parent:
                 stop_requested[0] = True
@@ -267,23 +281,19 @@ def monitor(config):
                     if command.get("stop"):
                         stop_requested[0] = True
             if status_read in readable:
-                status_buffer += os.read(status_read, 4096)
-                while b"\n" in status_buffer:
-                    line, status_buffer = status_buffer.split(b"\n", 1)
-                    message = json.loads(line)
-                    if message["event"] == "ready":
-                        configured = True
-                    if message["event"] == "result":
-                        result = message
-                    try:
-                        send(control, message)
-                    except OSError:
-                        stop_requested[0] = True
+                consume_status(os.read(status_read, 4096))
             found, status = os.waitpid(writer, os.WNOHANG)
             if found:
                 dead = True
+                # Child can exit between select() and waitpid(). Drain its
+                # completed pipe before deciding whether it confirmed success.
+                while True:
+                    data = os.read(status_read, 4096)
+                    if not data:
+                        break
+                    consume_status(data)
                 if result is None:
-                    result = {"event": "result", "reason": "writer-died", "code": os.waitstatus_to_exitcode(status), "restoreErrors": []}
+                    result = {"event": "result", "reason": "writer-died", "code": os.waitstatus_to_exitcode(status) or 1, "restoreErrors": []}
         errors = restore(snapshot, serial_fd, configured)
         result["restoreErrors"] = list(dict.fromkeys(result.get("restoreErrors", []) + errors))
         if result["restoreErrors"]:

@@ -177,12 +177,13 @@ class ConsoleTests(unittest.TestCase):
         cls.project = cls.project_at()
 
     @staticmethod
-    def project_at(console="{}"):
+    def project_at(console="{}", source=None):
         project = Path(tempfile.mkdtemp(prefix="project 中文 ", dir=SCRATCH))
         (project / "package.json").write_text('{"type":"module"}')
-        (project / "jmake.js").write_text(f"export const install={{modules:{{'jmake-console':{json.dumps('file:'+str(ROOT))}}}}};export const console={console};")
+        source = source or 'file:'+str(ROOT)
+        (project / "jmake.js").write_text(f"export const install={{modules:{{'jmake-console':{json.dumps(source)}}}}};export const console={console};")
         response = subprocess.run(["node", str(CLI), "-P", str(project), "install", "--json"], capture_output=True)
-        record("install", project=str(project), code=response.returncode, stderr=response.stderr.decode())
+        record("install", project=str(project), source=source, code=response.returncode, stderr=response.stderr.decode())
         assert response.returncode == 0, response.stderr
         return project
 
@@ -277,6 +278,10 @@ class ConsoleTests(unittest.TestCase):
         self.assertNotEqual(missing.wait(), 0)
         self.assertIn(b"port is required", missing.stderr)
         self.assertEqual(termios.tcgetattr(missing.serial_slave), missing.old_serial)
+        query = self.session(args=["--json"])
+        self.assertNotEqual(query.wait(), 0)
+        self.assertIn(b"--json is not supported", query.stderr)
+        self.assertEqual(termios.tcgetattr(query.serial_slave), query.old_serial)
         for baud in ("", "0", "1.5", " 115200", "1e5", "-1"):
             item = self.session(args=["--baud="+baud])
             self.assertNotEqual(item.wait(), 0)
@@ -402,6 +407,31 @@ class ConsoleTests(unittest.TestCase):
         first.restored()
         third = self.session(serial=(first.serial_master, first.serial_slave)).ready()
         third.stop()
+
+    def test_15_fixed_local_git_commit_installs_and_runs(self):
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        project = self.project_at(source="git+"+ROOT.as_uri()+"#"+commit)
+        session = Session(project)
+        self.addCleanup(session.close)
+        session.ready()
+        os.write(session.local_master, b"fixed-git\x00\xff\r\n")
+        self.assertEqual(read_bytes(session.serial_master, 13), b"fixed-git\x00\xff\r\n")
+        session.stop()
+        record("fixed-git", commit=commit, code=0)
+
+    def test_16_backend_preflight_never_opens_port_for_bad_speed_or_no_tty(self):
+        for is_tty, baud, text in [(True, 12345, "unsupported baud"), (False, 115200, "TTY stdin")]:
+            with mock.patch.object(terminal, "parent_death"), mock.patch.object(terminal.signal, "signal"), \
+                 mock.patch.object(terminal.os, "isatty", return_value=is_tty), \
+                 mock.patch.object(terminal.os, "tcgetpgrp", return_value=10), \
+                 mock.patch.object(terminal.os, "getpgrp", return_value=10), \
+                 mock.patch.object(terminal, "lock_port") as lock, \
+                 mock.patch.object(terminal.os, "open") as opened, \
+                 mock.patch.object(terminal, "send") as send:
+                self.assertEqual(terminal.monitor({"port": "/must-not-open", "baud": baud}), 1)
+                lock.assert_not_called()
+                opened.assert_not_called()
+                self.assertIn(text, send.call_args.args[1]["error"])
 
 
 if __name__ == "__main__":
