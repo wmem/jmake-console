@@ -1,15 +1,18 @@
 {
   "name": "jmake-console",
   "version": "0.1.0-dev.1",
+  "license": "MIT",
+  "description": "Linux foreground raw serial console with terminal recovery",
   "type": "module",
-  "exports": "./dist/index.js",
+  "exports": "./src/index.js",
   "files": [
-    "dist",
-    "native",
+    "src",
+    "native/terminal.py",
     "LICENSE",
     "README.md"
   ],
   "engines": {
     "node": ">=24"
-  }
+  },
+  "scripts": {"test": "python3 -m unittest discover -s tests -v"}
 }

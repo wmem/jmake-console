@@ -1,0 +1,4 @@
+evidence/scratch/
+*.tgz
+__pycache__/
+*.pyc
