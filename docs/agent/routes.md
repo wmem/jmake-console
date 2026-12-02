@@ -14,6 +14,6 @@
 
 完整 PTY 回归命令为 `python3 -m unittest discover -s tests -v`，各用例拥有自己的 PTY 和控制终端，不打开真实串口。仅文档改动运行 `python3 docs/quality/check.py`、`edoc validate`、`edoc build --workers 2`，不用重跑 PTY 全库或发行。
 
-完整工作区的 Core 当前参考为 `../../docs/reference/core.md`，公开类型源码为 `../../src/core/types.ts`；联合预览从 Jmake 的 API 入口查阅。独立包不要求父工程目录存在。
+完整工作区的 Core 当前参考为 `../jmake-core/docs/reference/core.md`，公开类型源码为 `../jmake-core/src/core/types.ts`；路径相对本插件仓根；Core与本插件各自生成独立预览。独立包不要求父工程目录存在。
 
 {% /section %}
