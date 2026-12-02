@@ -7,7 +7,7 @@ Linux 前台 raw 串口终端，适合人在控制终端里与设备交互。需
 先取得本包 tgz 并安装 Jmake。下面是本工作区可用路径；其它机器改为自己已取得文件的绝对路径。
 
 ```sh
-export JMAKE_CONSOLE_TGZ="$(realpath /home/mem/work/project/common/tools/jmake/work/release/final/jmake-console-0.1.0-dev.1.tgz)"
+export JMAKE_CONSOLE_TGZ="$(realpath ../jmake-core/.cache/clean-release/jmake-console-0.1.0-dev.1.tgz)"
 test -f "$JMAKE_CONSOLE_TGZ"
 ```
 
