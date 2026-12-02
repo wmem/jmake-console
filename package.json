@@ -1,6 +1,6 @@
 {
   "name": "@wmem/jmake-console",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Linux foreground raw serial console with terminal recovery",
   "type": "module",
@@ -16,7 +16,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "python3 -m unittest discover -s tests -v"
+    "test": "python3 -m unittest discover -s tests -v",
+    "test:core-integration": "node --test --test-concurrency=1 tests/integration/core.test.mjs"
   },
   "repository": {
     "type": "git",

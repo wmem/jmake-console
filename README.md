@@ -4,13 +4,13 @@ Linux 前台 raw 串口终端，适合人在控制终端里与设备交互。需
 
 ## 快速配置
 
-先安装 [Jmake CLI](https://github.com/wmem/jmake-core#readme)。下面的 `install.modules` 配置适用于 npm 包发布后。要直接从 Git 安装，把版本值 `'0.1.0'` 换成 `'git+ssh://git@github.com/wmem/jmake-console.git'`。Git 安装需要有权读取仓库的 SSH 密钥，可在 URL 后加 `#<提交号>` 固定版本。已有本地发行包时，也可将来源设为 tgz 的绝对路径。
+先安装 [Jmake CLI](https://github.com/wmem/jmake-core#readme)。下面的 `install.modules` 配置适用于 npm 包发布后。要直接从 Git 安装，把版本值 `'0.1.1'` 换成 `'git+ssh://git@github.com/wmem/jmake-console.git'`。Git 安装需要有权读取仓库的 SSH 密钥，可在 URL 后加 `#<提交号>` 固定版本。已有本地发行包时，也可将来源设为 tgz 的绝对路径。
 
 在 `jmake.js` 中声明插件：
 
 ```js
 export const install = {
-  modules: {'@wmem/jmake-console': '0.1.0'}
+  modules: {'@wmem/jmake-console': '0.1.1'}
 }
 export default () => {}
 ```
@@ -43,6 +43,8 @@ jmake console --help
 
 ## 测试与文档
 
-维护者按[任务路由](docs/agent/routes.md)定位 Node 参数/monitor/PTY 测试；`npm test` 运行独占 PTY 的 Python 回归，不打开真实串口。既有结果在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。版本 0.1.0；来源与 MIT 声明见 `LICENSE`。
+维护者按[任务路由](docs/agent/routes.md)定位 Node 参数/monitor/PTY 测试；`npm test` 运行独占 PTY 的 Python 回归，不打开真实串口。既有结果在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。版本 0.1.1；来源与 MIT 声明见 `LICENSE`。
 
 维护任务从[任务路线](docs/agent/routes.md)进入；仓库约定和使用文档均归入 docs/。
+
+与 Core 的集成测试在本仓运行 `npm run test:core-integration`，可用 `JMAKE_ROOT` 指定 Core 源码目录，默认使用相邻的 `jmake` 仓。
