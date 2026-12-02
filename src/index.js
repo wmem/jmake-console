@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {parseEnv} from 'node:util';
 import {isatty} from 'node:tty';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,7 +17,7 @@ async function portLock(port) {
  const handle=await fs.open(path.join(directory,`${info.rdev}.lock`),constants.O_RDWR|constants.O_CREAT|constants.O_NOFOLLOW,0o600);
  const lock=await handle.stat();if(!lock.isFile()||lock.uid!==process.getuid()||lock.nlink!==1){await handle.close();throw new ConsoleError('unsafe console lock file','lock')}return handle;
 }
-export async function resolveSettings(domain={},overrides={},context) {
+export async function resolveSettings(domain={},overrides={},context,projectDir=context?.paths?.projectDir??process.cwd()) {
  if(!domain||typeof domain!=='object'||Array.isArray(domain))throw new ConsoleError('console configuration must be an object','config');
  if(domain.settings!==undefined&&typeof domain.settings!=='function')throw new ConsoleError('console.settings must be a function','config');
  const allowed=new Set(['port','baud','keepConfiguration','dtr','rts']);
@@ -25,7 +26,20 @@ export async function resolveSettings(domain={},overrides={},context) {
  if(!settings||typeof settings!=='object'||Array.isArray(settings))throw new ConsoleError('console.settings must return an object','config');
  for(const layer of [settings,overrides])for(const key of Object.keys(layer))if(!allowed.has(key))throw new ConsoleError(`unknown console configuration field ${key}`,'config');
  const defined=value=>Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined));
- const values={baud:defaultBaud,keepConfiguration:false,...defined(settings),...defined(domain),...defined(overrides)};delete values.settings;
+ const values={keepConfiguration:false,...defined(settings),...defined(domain),...defined(overrides)};delete values.settings;
+ if(values.port===undefined)values.port=process.env.JMAKE_CONSOLE_PORT;
+ if(values.baud===undefined)values.baud=process.env.JMAKE_CONSOLE_BAUD;
+ if(values.port===undefined||values.baud===undefined){
+  const envFile=path.join(projectDir,'.env');
+  let local={};
+  try {
+   local=parseEnv(await fs.readFile(envFile,'utf8'));
+  } catch(error) {
+   if(error.code!=='ENOENT')throw new ConsoleError(`cannot read ${envFile}`,'settings',{cause:error});
+  }
+  if(values.port===undefined)values.port=local.JMAKE_CONSOLE_PORT;
+  if(values.baud===undefined)values.baud=local.JMAKE_CONSOLE_BAUD??defaultBaud;
+ }
  if(typeof values.port!=='string'||!values.port.trim()||values.port.includes('\0'))throw new ConsoleError('console port is required','config');
  const baud=values.baud;
  if(!(typeof baud==='number'&&Number.isSafeInteger(baud)&&baud>0)&&!(typeof baud==='string'&&/^[1-9][0-9]*$/.test(baud)&&Number.isSafeInteger(Number(baud))))throw new ConsoleError('baud must be a positive decimal integer','config');
@@ -37,7 +51,8 @@ export async function openSession(config={},options={}) {
  if(process.platform!=='linux')throw new ConsoleError('jmake-console supports Linux only','platform');
  const stdin=fd(options.stdin,0),stdout=fd(options.stdout,1),stderr=fd(options.stderr,2);
  if(!isatty(stdin))throw new ConsoleError('interactive TTY stdin required','preflight');
- const settings=await resolveSettings(config,options.overrides??{},options.context);settings.port=path.resolve(options.projectDir??process.cwd(),settings.port);options.signal?.throwIfAborted();
+ const projectDir=options.projectDir??options.context?.paths?.projectDir??process.cwd();
+ const settings=await resolveSettings(config,options.overrides??{},options.context,projectDir);settings.port=path.resolve(projectDir,settings.port);options.signal?.throwIfAborted();
  let lock;try{lock=await portLock(settings.port)}catch(error){throw error instanceof ConsoleError?error:new ConsoleError(error.message,'preflight',{cause:error})}try{options.signal?.throwIfAborted()}catch(error){await lock.close();throw error}
  return await new Promise((resolve,reject)=>{
   let child;try{child=spawn(options.python??'python3',[backend,'monitor',Buffer.from(JSON.stringify(settings)).toString('base64')],{stdio:[stdin,stdout,stderr,'pipe',lock.fd],detached:false})}catch(error){lock.close().finally(()=>reject(new ConsoleError(error.message,'spawn')));return}

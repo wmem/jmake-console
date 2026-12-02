@@ -61,7 +61,7 @@ def inactive(pid):
 
 
 class Session:
-    def __init__(self, project, args=(), serial=None, env=None, api=None, use_cli_port=True):
+    def __init__(self, project, args=(), serial=None, env=None, api=None, use_cli_port=True, cwd=None):
         self.local_master, self.local_slave = os.openpty()
         self.owns_serial = serial is None
         self.serial_master, self.serial_slave = serial if serial else os.openpty()
@@ -78,7 +78,7 @@ class Session:
             os.tcsetpgrp(0, os.getpgrp())
         self.process = subprocess.Popen(command, stdin=self.local_slave, stdout=self.local_slave,
                                         stderr=subprocess.PIPE, preexec_fn=controlling,
-                                        env={**os.environ, **(env or {})}, cwd=project)
+                                        env={**os.environ, **(env or {})}, cwd=cwd or project)
         self.command = command
 
     def ready(self):
@@ -181,7 +181,7 @@ class ConsoleTests(unittest.TestCase):
         project = Path(tempfile.mkdtemp(prefix="project 中文 ", dir=SCRATCH))
         (project / "package.json").write_text('{"type":"module"}')
         source = source or 'file:'+str(ROOT)
-        (project / "jmake.js").write_text(f"export const install={{modules:{{'jmake-console':{json.dumps(source)}}}}};export const console={console};")
+        (project / "jmake.js").write_text(f"export const install={{modules:{{'@wmem/jmake-console':{json.dumps(source)}}}}};export const console={console};")
         response = subprocess.run(["node", str(CLI), "-P", str(project), "install", "--json"], capture_output=True)
         record("install", project=str(project), source=source, code=response.returncode, stderr=response.stderr.decode())
         assert response.returncode == 0, response.stderr
@@ -298,7 +298,7 @@ class ConsoleTests(unittest.TestCase):
     def test_09_settings_env_precedence_and_help_install_are_lazy(self):
         source = "{settings(){appendFileSync(new URL('settings.called',import.meta.url),'called\\n');const v=parseEnv(readFileSync(new URL('.env',import.meta.url),'utf8'));return {port:process.env.TEST_CONSOLE_PORT??v.PORT,baud:process.env.TEST_CONSOLE_BAUD??v.BAUD}},baud:9600}"
         project = self.project_at()
-        config = f"import {{appendFileSync,readFileSync}} from 'node:fs';import {{parseEnv}} from 'node:util';export const install={{modules:{{'jmake-console':{json.dumps('file:'+str(ROOT))}}}}};export const console={source};"
+        config = f"import {{appendFileSync,readFileSync}} from 'node:fs';import {{parseEnv}} from 'node:util';export const install={{modules:{{'@wmem/jmake-console':{json.dumps('file:'+str(ROOT))}}}}};export const console={source};"
         (project / "jmake.js").write_text(config)
         for args in (["console", "--help"], ["help", "console"], ["install", "--list", "--json"], ["install", "--json"]):
             result = subprocess.run(["node", str(CLI), "-P", str(project), *args], capture_output=True)
@@ -313,28 +313,27 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual((project / "settings.called").read_text().count("called"), 1)
 
     def test_10_two_projects_env_layers_and_public_default(self):
-        settings = "{settings(){const v=parseEnv(readFileSync(new URL('.env',import.meta.url),'utf8'));return {port:process.env.TEST_CONSOLE_PORT??v.PORT,baud:process.env.TEST_CONSOLE_BAUD??v.BAUD}}}"
-        for label, static, environment, file_baud, expected in [
-            ("project", ",baud:9600", {"TEST_CONSOLE_BAUD": "38400"}, "57600", 9600),
-            ("environment", "", {"TEST_CONSOLE_BAUD": "38400"}, "57600", 38400),
-            ("env-file", "", {}, "57600", 57600),
-            ("default", "", {}, None, 115200),
+        for label, file_baud, expected in [
+            ("project", "57600", 9600),
+            ("environment", "57600", 38400),
+            ("env-file", "57600", 57600),
+            ("default", None, 115200),
         ]:
             with self.subTest(layer=label):
                 master, slave = os.openpty()
                 self.addCleanup(os.close, master)
                 self.addCleanup(os.close, slave)
-                if label == "project":
-                    static += ",port:"+json.dumps(os.ttyname(slave))
-                    environment = {**environment, "TEST_CONSOLE_PORT": "/wrong-env-port"}
-                elif label == "environment":
-                    environment = {**environment, "TEST_CONSOLE_PORT": os.ttyname(slave)}
-                domain = settings[:-1]+static+"}"
+                port = os.ttyname(slave)
                 project = self.project_at()
-                (project / "jmake.js").write_text(f"import {{readFileSync}} from 'node:fs';import {{parseEnv}} from 'node:util';export const install={{modules:{{'jmake-console':{json.dumps('file:'+str(ROOT))}}}}};export const console={domain};")
-                file_port = "/wrong-file-port" if label == "environment" else os.ttyname(slave)
-                (project / ".env").write_text(f"PORT={file_port}\n"+(f"BAUD={file_baud}\n" if file_baud else ""))
-                session = Session(project, serial=(master, slave), env=environment, use_cli_port=False)
+                domain = "export const console={baud:9600};" if label == "project" else ""
+                source = json.dumps("file:"+str(ROOT))
+                (project / "jmake.js").write_text(f"export const install={{modules:{{'@wmem/jmake-console':{source}}}}};{domain}")
+                environment = {"JMAKE_CONSOLE_BAUD": "38400"} if label in ("project", "environment") else {}
+                if label == "environment":
+                    environment["JMAKE_CONSOLE_PORT"] = port
+                file_port = "/wrong-file-port" if label == "environment" else port
+                (project / ".env").write_text(f"JMAKE_CONSOLE_PORT={file_port}\n"+(f"JMAKE_CONSOLE_BAUD={file_baud}\n" if file_baud else ""))
+                session = Session(project, serial=(master, slave), env=environment, use_cli_port=False, cwd=SCRATCH)
                 self.addCleanup(session.close)
                 session.ready()
                 self.assertIn(f"{expected} 8N1".encode(), session.stderr)
@@ -377,7 +376,7 @@ class ConsoleTests(unittest.TestCase):
         (EVIDENCE / "pack.json").write_text(json.dumps(info, indent=2))
         project = Path(tempfile.mkdtemp(prefix="packed 中文 ", dir=SCRATCH))
         (project / "package.json").write_text('{"type":"module"}')
-        (project / "jmake.js").write_text(f"export const install={{modules:{{'jmake-console':{json.dumps('file:'+str(SCRATCH/info['filename']))}}}}};")
+        (project / "jmake.js").write_text(f"export const install={{modules:{{'@wmem/jmake-console':{json.dumps('file:'+str(SCRATCH/info['filename']))}}}}};")
         installed = subprocess.run(["node", str(CLI), "-P", str(project), "install", "--json"], capture_output=True)
         self.assertEqual(installed.returncode, 0, installed.stderr)
         session = Session(project)

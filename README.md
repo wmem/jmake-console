@@ -4,21 +4,22 @@ Linux 前台 raw 串口终端，适合人在控制终端里与设备交互。需
 
 ## 快速配置
 
-先取得本包 tgz 并安装 Jmake。下面是本工作区可用路径；其它机器改为自己已取得文件的绝对路径。
+先安装 [Jmake CLI](https://github.com/wmem/jmake-core#readme)。下面的 `install.modules` 配置适用于 npm 包发布后。要直接从 Git 安装，把版本值 `'0.1.0'` 换成 `'git+ssh://git@github.com/wmem/jmake-console.git'`。Git 安装需要有权读取仓库的 SSH 密钥，可在 URL 后加 `#<提交号>` 固定版本。已有本地发行包时，也可将来源设为 tgz 的绝对路径。
 
-```sh
-export JMAKE_CONSOLE_TGZ="$(realpath ../jmake-core/.cache/clean-release/jmake-console-0.1.0-dev.1.tgz)"
-test -f "$JMAKE_CONSOLE_TGZ"
-```
-
-在 `jmake.js` 填实际端口。这里只声明配置；导入、安装和帮助不打开串口。
+在 `jmake.js` 中声明插件：
 
 ```js
 export const install = {
-  modules: {'jmake-console': process.env.JMAKE_CONSOLE_TGZ}
+  modules: {'@wmem/jmake-console': '0.1.0'}
 }
-export const console = {port: '/dev/ttyUSB0', baud: 115200}
 export default () => {}
+```
+
+在 `jmake.js` 同目录的 `.env` 中填写本机串口。省略波特率时使用 115200。
+
+```dotenv
+JMAKE_CONSOLE_PORT=/dev/ttyUSB0
+JMAKE_CONSOLE_BAUD=115200
 ```
 
 ## 执行命令
@@ -42,6 +43,6 @@ jmake console --help
 
 ## 测试与文档
 
-维护者按[任务路由](docs/agent/routes.md)定位 Node 参数/monitor/PTY 测试；`npm test` 运行独占 PTY 的 Python 回归，不打开真实串口。既有结果在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。版本 0.1.0-dev.1；来源与 MIT 声明见 `LICENSE`。
+维护者按[任务路由](docs/agent/routes.md)定位 Node 参数/monitor/PTY 测试；`npm test` 运行独占 PTY 的 Python 回归，不打开真实串口。既有结果在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。版本 0.1.0；来源与 MIT 声明见 `LICENSE`。
 
 维护任务从[任务路线](docs/agent/routes.md)进入；仓库约定和使用文档均归入 docs/。

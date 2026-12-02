@@ -12,29 +12,21 @@ stdin 必须是前台控制 TTY。串口载荷只写 stdout，没有启动文本
 
 ## 工程自己的 .env
 
-插件不加载 .env、不搜索父目录、不改变全局环境。工程可以在显式打开时自行取值：
+在工程根目录创建 `.env`。使用 `jmake -P <目录> console` 时，插件读取所选工程的文件。
 
-```js
-import {readFileSync} from 'node:fs'
-import {parseEnv} from 'node:util'
-function localSerial(ctx) {
-  let local = {}
-  try { local = parseEnv(readFileSync(new URL('./.env', import.meta.url), 'utf8')) }
-  catch (error) { if (error.code !== 'ENOENT') throw error }
-  return {
-    port: process.env.BOARD_PORT ?? local.BOARD_PORT,
-    baud: process.env.BOARD_BAUD ?? local.BOARD_BAUD
-  }
-}
-export const console = {settings: localSerial}
+```dotenv
+JMAKE_CONSOLE_PORT=/dev/ttyUSB0
+JMAKE_CONSOLE_BAUD=115200
 ```
 
-字段优先级为 CLI → 显式工程对象 → settings 结果 → 默认值。undefined 不擦除下层值，显式空字符串会拒绝。上面用户代码选择进程环境优先于本工程 .env；这不是插件隐式行为。settings 可 async，接收公开 Context，打开时只调用一次；权限/解析错误向外传播，不打印凭据或完整环境。
+每个字段按以下顺序取值：命令行参数、工程 `console` 的显式字段、可选的 `settings()` 返回值、同名进程环境变量、工程 `.env`。波特率缺省为 115200，串口必须提供。显式空字符串会触发配置错误。
+
+安装和帮助命令不会读取 `.env`。插件使用 Node 的 `parseEnv` 解析文件，只取上述两个字段，不搜索父目录或修改进程环境。文件缺失时使用其余配置；读取失败会报告文件路径。
 
 ## 普通 API
 
 ```js
-import {openSession} from 'jmake-console'
+import {openSession} from '@wmem/jmake-console'
 const controller = new AbortController()
 const result = await openSession({port:'/dev/ttyUSB0', baud:115200}, {
   stdin:process.stdin, stdout:process.stdout, stderr:process.stderr,

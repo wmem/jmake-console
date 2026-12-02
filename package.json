@@ -1,6 +1,6 @@
 {
-  "name": "jmake-console",
-  "version": "0.1.0-dev.1",
+  "name": "@wmem/jmake-console",
+  "version": "0.1.0",
   "license": "MIT",
   "description": "Linux foreground raw serial console with terminal recovery",
   "type": "module",
@@ -17,5 +17,13 @@
   },
   "scripts": {
     "test": "python3 -m unittest discover -s tests -v"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/wmem/jmake-console.git"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   }
 }
