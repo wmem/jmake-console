@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-JMAKE = Path(os.getenv("JMAKE_ROOT", ROOT.parent.parent))
+JMAKE = Path(os.getenv("JMAKE_ROOT", ROOT.parent / "jmake-core"))
 CLI = JMAKE / "bin/jmake.mjs"
 EVIDENCE = ROOT / "evidence"
 SCRATCH = EVIDENCE / "scratch"
