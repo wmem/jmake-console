@@ -43,3 +43,5 @@ jmake console --help
 ## 测试与文档
 
 维护者按[任务路由](docs/agent/routes.md)定位 Node 参数/monitor/PTY 测试；`npm test` 运行独占 PTY 的 Python 回归，不打开真实串口。既有结果在 `evidence/`，新版文档检查在 `docs/quality/`，离线手册在 `docs/preview/index.html`。版本 0.1.0-dev.1；来源与 MIT 声明见 `LICENSE`。
+
+维护任务从[任务路线](docs/agent/routes.md)进入；仓库约定和使用文档均归入 docs/。
