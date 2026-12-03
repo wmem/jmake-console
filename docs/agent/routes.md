@@ -12,8 +12,10 @@
 | termios、keepConfiguration、DTR/RTS | [恢复](../usage/recovery.md)、[会话](../usage/session.md) | `native/terminal.py` | `tests/test_console.py` 的 test_04、test_06 |
 | 发行包安装/惰性帮助 | [README](../../README.md) | `src/index.js` | `tests/test_console.py` 的 test_13、test_15 |
 
-完整 PTY 回归命令为 `python3 -m unittest discover -s tests -v`，各用例拥有自己的 PTY 和控制终端，不打开真实串口。仅文档改动运行 `python3 docs/quality/check.py`、`edoc validate`、`edoc build --workers 2`，不用重跑 PTY 全库或发行。
+完整 PTY 回归命令为 `python3 -m unittest discover -s tests -v`，各用例拥有自己的 PTY 和控制终端，不打开真实串口。仅文档改动运行 `edoc validate`、`edoc`，不用重跑 PTY 全库或发行。
 
-完整工作区的 Core 当前参考为 `../jmake-core/docs/reference/core.md`，公开类型源码为 `../jmake-core/src/core/types.ts`；路径相对本插件仓根；Core与本插件各自生成独立预览。独立包不要求父工程目录存在。
+完整工作区的 Core 当前参考为 `../jmake/docs/reference/core.md`，公开类型源码为 `../jmake/src/core/types.ts`；路径相对本插件仓根；Core与本插件各自生成独立预览。独立包不要求父工程目录存在。
+
+当前文档的检查方式及历史基线说明见[文档检查](../quality/README.md)；旧基线脚本不作为当前通用验证。
 
 {% /section %}

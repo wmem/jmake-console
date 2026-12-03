@@ -4,7 +4,17 @@
 
 ## 配置与字节规则
 
-`port` 必填。`baud` 默认公开 `defaultBaud=115200`，接受正整数或严格十进制字符串；空串、空白、小数、符号、指数格式、系统不支持的速率均在打开前拒绝。未知选项、位置参数与字段报错。支持字段为 port、baud、keepConfiguration、可选布尔 dtr/rts、延迟 settings。CLI 使用 `--keep-configuration[=false]`、`--dtr=false/--rts=true`。
+配置与 CLI 选项如下；`defaultBaud` 的公开值为 115200。
+
+| 字段 | CLI | 类型和默认值 |
+| --- | --- | --- |
+| `port` | `--port` | 必须最终取得的非空字符串，可由环境配置提供 |
+| `baud` | `--baud` | 正整数或严格十进制字符串，默认 115200 |
+| `keepConfiguration` | `--keep-configuration[=false]` | 布尔，默认 false；退出后保留 raw 配置和速率 |
+| `dtr`、`rts` | `--dtr=false`、`--rts=true` | 可选布尔，省略时不主动设置控制线 |
+| `settings(ctx)` | 无 | 可选异步/同步函数，返回同类配置字段 |
+
+空串、空白、小数、符号或指数形式的波特率，以及系统不支持的速率，均在打开前拒绝。未知选项、位置参数与字段报错。
 
 会话为 8N1，无软件/硬件流控。默认不发 DTR/RTS set/clear ioctl；显式字段才请求这些操作。驱动 open/close 行为与实际电压需要实机验证。
 
@@ -37,5 +47,7 @@ const result = await openSession({port:'/dev/ttyUSB0', baud:115200}, {
 成功返回 reason、code、sent/received、restoreErrors、port 与实际 baud。本地 Ctrl+C 返回 local-interrupt、code 0；取消以 AbortError reject；其它错误为 ConsoleError，stage 包括 config/settings/preflight/spawn/monitor/session，并带可用恢复细节。远端断线是错误，仍尝试恢复与释放。
 
 stdio 可用真实 fd-backed stream 或非负 fd。options.projectDir 是相对端口路径基准，默认 cwd；overrides 接受相同字段。同步 onReady(info) 在 raw 模式建立后收到 PID/前台信息，抛错会取消并恢复。options.python 选择解释器，默认 python3。resolveSettings(domain,overrides,context) 只返回验证后的合并配置，不打开端口。本包没有隐式 build/install Hook。
+
+`openSession(config = {}, options = {})` 返回 Promise。options 的 stdin/stdout/stderr 默认使用进程标准流，signal 控制取消，context 可传入 Jmake Context；projectDir 优先于 context 中的工程目录。`resolveSettings(domain = {}, overrides = {}, context?, projectDir?)` 返回合并配置的 Promise；其独立调用仅完成配置验证，不代替打开时的 TTY、设备和系统波特率检查。错误对象还可能在 platform、lock、protocol、ready、cancelled 阶段提供信息，处理错误时应检查 stage 和 cause，而非只匹配文案。
 
 {% /section %}
